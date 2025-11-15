@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Simple Calculator</title>
+  <style>
+    :root{
+      --bg: #f3f6fb;
+      --card: #ffffff;
+      --muted: #6b7280;
+      --accent: #4f46e5;
+      --btn: #eef2ff;
+      --operator: #eef0ff;
+      --danger: #ff6b6b;
+      --max-width: 1100px;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;
+      font-size: 16px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+      padding:24px; background: linear-gradient(180deg,#e6eefc,#f8fbff);
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+    }
+
+    .container{width:100%; max-width:var(--max-width);}
+    .wrap{display:grid; grid-template-columns: 380px 1fr; gap:20px; align-items:start}
+
+    .card{background:var(--card); border-radius:12px; padding:16px; box-shadow:0 8px 24px rgba(15,23,42,0.06)}
+
+    /* Calculator */
+    .calculator{display:flex; flex-direction:column; gap:12px}
+    .title{display:flex; align-items:center; justify-content:space-between; gap:12px}
+    h1{font-size:1.1rem; margin:0}
+    .small{font-size:0.85rem; color:var(--muted)}
+
+    .display{background:#0f1724; color:#fff; padding:12px; border-radius:8px; text-align:right; min-height:72px; display:flex; flex-direction:column; justify-content:center}
+    .display .expr{font-size:0.85rem; color:var(--btn); opacity:0.95; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+    .display .value{font-size:1.45rem; font-weight:600; word-break:break-all}
+
+    .keys{display:grid; grid-template-columns: repeat(4, 1fr); gap:10px}
+    button{padding:12px; font-size:1rem; border-radius:8px; border:0; background:var(--btn); cursor:pointer}
+    button:active{transform:translateY(1px)}
+    .op{background:var(--operator); font-weight:600}
+    .wide{grid-column:span 2}
+    .utility{background:linear-gradient(90deg,#fff7f7,#fff1f1); color:var(--danger)}
+
+    /* History */
+    .history-panel{display:flex; flex-direction:column; gap:12px}
+    .history-header{display:flex; align-items:center; justify-content:space-between}
+    .history-list{overflow:auto; max-height:520px; padding:8px; border-radius:8px; background:#fbfdff}
+    .history-item{display:flex; align-items:center; justify-content:space-between; padding:10px; border-radius:8px; margin-bottom:8px; background:linear-gradient(180deg,#fff,#fbfbff); cursor:pointer}
+    .history-item .left{display:flex; flex-direction:column}
+    .history-item .expr{font-size:0.95rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60vw}
+    .history-item .res{font-weight:600}
+
+    /* selected item highlight */
+    .history-item.selected {
+      outline: 2px solid rgba(79,70,229,0.14);
+      box-shadow: 0 6px 18px rgba(79,70,229,0.06);
+      background: linear-gradient(180deg,#f5f6ff,#eef0ff);
+    }
+
+    .controls{display:flex; gap:8px;}
+    .btn-sm{padding:8px 10px; font-size:0.9rem; border-radius:8px; border:0; cursor:pointer}
+
+    /* small device adjustments */
+    @media (max-width:960px){
+      .wrap{grid-template-columns: 1fr;}
+      .history-list{max-height:260px}
+    }
+
+    /* mobile: make history collapsible, larger touch targets */
+    @media (max-width:480px){
+      :root{font-size:15px}
+      .display{min-height:64px}
+      button{padding:14px; font-size:1.05rem}
+      .history-list{max-height:220px}
+      .history-item .expr{max-width:40vw}
+    }
+
+    /* utility helpers */
+    .flex{display:flex; align-items:center; gap:8px}
+    .muted{color:var(--muted)}
+    .hidden{display:none}
+
+    /* history toggle button visible on all screens */
+    .history-toggle{display:inline-block}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="wrap">
+      <section class="card calculator" aria-label="Calculator">
+        <div class="title">
+          <h1>Simple Calculator</h1>
+          <div class="flex">
+            <!-- This button toggles visibility of the history panel -->
+            <button class="btn-sm history-toggle" id="historyBtn" aria-expanded="false">History</button>
+          </div>
+        </div>
+
+        <div class="display" id="display" aria-live="polite">
+          <div class="expr" id="expr">&nbsp;</div>
+          <div class="value" id="value">0</div>
+        </div>
+
+        <div class="keys" role="group">
+          <button class="utility" data-action="clear" aria-label="All Clear">AC</button>
+          <button data-action="del" aria-label="Delete">DEL</button>
+          <button data-action="percent" class="op" aria-label="Percent">%</button>
+          <button data-action="divide" class="op" aria-label="Divide">÷</button>
+
+          <button data-number="7">7</button>
+          <button data-number="8">8</button>
+          <button data-number="9">9</button>
+          <button data-action="multiply" class="op" aria-label="Multiply">×</button>
+
+          <button data-number="4">4</button>
+          <button data-number="5">5</button>
+          <button data-number="6">6</button>
+          <button data-action="subtract" class="op" aria-label="Subtract">−</button>
+
+          <button data-number="1">1</button>
+          <button data-number="2">2</button>
+          <button data-number="3">3</button>
+          <button data-action="add" class="op" aria-label="Add">+</button>
+
+          <button data-number="0" class="wide" aria-label="Zero">0</button>
+          <button data-number="." aria-label="Decimal">.</button>
+          <button data-action="equals" class="op" aria-label="Equals">=</button>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+          <button class="btn-sm" id="copy-last">Copy last</button>
+          <button class="btn-sm" id="paste-last">Paste last</button>
+        </div>
+      </section>
+
+      <aside class="card history-panel hidden" id="historyPanel" aria-label="Calculation history">
+        <div class="history-header">
+          <strong>History</strong>
+          <div class="controls">
+            <button class="btn-sm" id="download-history">Download</button>
+            <button class="btn-sm" id="clear-history">Clear</button>
+          </div>
+        </div>
+
+        <div class="history-list" id="historyList" role="list" aria-label="Calculation history list">
+          <!-- items injected by JS -->
+        </div>
+      </aside>
+    </div>
+  </div>
+
+<script>
+  // DOM refs
+  const displayExpr = document.getElementById('expr');
+  const displayValue = document.getElementById('value');
+  const historyListEl = document.getElementById('historyList');
+  const historyPanel = document.getElementById('historyPanel');
+  const historyBtn = document.getElementById('historyBtn');
+
+  // state
+  let current = '0';
+  let expression = '';
+  let overwrite = false; // after equals
+
+  // history stored as array of objects {expr, result, ts}
+  const STORAGE_KEY = 'calc_history_v1';
+  let history = loadHistory();
+
+  // Helpers
+  function renderDisplay(){
+    displayExpr.textContent = expression || '\u00A0';
+    displayValue.textContent = current || '0';
+  }
+
+  function saveHistory(){
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(history)); } catch(e){ console.warn('Could not save history', e); }
+  }
+
+  function loadHistory(){
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch(e){ return []; }
+  }
+
+  function clearHistorySelection(){
+    const prev = historyListEl.querySelector('.history-item.selected');
+    if (prev) prev.classList.remove('selected');
+  }
+
+  function renderHistory(){
+    historyListEl.innerHTML = '';
+    if (history.length === 0) {
+      historyListEl.innerHTML = '<div class="small muted">No history yet</div>';
+      return;
+    }
+    // newest first
+    [...history].reverse().forEach((item, idx) => {
+      const el = document.createElement('div');
+      el.className = 'history-item';
+      el.dataset.index = idx;
+      el.innerHTML = `
+        <div class="left">
+          <div class="expr">${escapeHtml(item.expr)}</div>
+          <div class="small muted">${new Date(item.ts).toLocaleString()}</div>
+        </div>
+        <div class="res">${escapeHtml(String(item.result))}</div>
+      `;
+      // clicking an item pastes expression back to calculator and highlights it
+      el.addEventListener('click', () => {
+        expression = item.expr;
+        current = String(item.result);
+        overwrite = true;
+        renderDisplay();
+
+        // ensure history panel remains visible (useful when toggled)
+        if (historyPanel.classList.contains('hidden')) {
+          historyPanel.classList.remove('hidden');
+          historyBtn.setAttribute('aria-expanded', 'true');
+          historyBtn.textContent = 'Hide History';
+        }
+
+        // highlight selection
+        clearHistorySelection();
+        el.classList.add('selected');
+
+        // scroll clicked item into view
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      historyListEl.appendChild(el);
+    });
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'})[c]);
+  }
+
+  function appendNumber(n){
+    if (overwrite) { current = n === '.' ? '0.' : n; overwrite = false; return; }
+    if (n === '.' && current.includes('.')) return;
+    if (current === '0' && n !== '.') current = n; else current = current + n;
+  }
+
+  function chooseOp(op){
+    if (expression && !overwrite) {
+      expression = expression + ' ' + current + ' ' + op;
+    } else if (!expression) {
+      expression = current + ' ' + op;
+    } else {
+      expression = expression.replace(/\s[+\-×÷*\/\%]$/, ' ' + op);
+    }
+    current = '0';
+    overwrite = false;
+  }
+
+  function compute(){
+    const exprToEval = (expression ? expression + ' ' + current : current)
+      .replace(/×/g,'*').replace(/÷/g,'/').replace(/\s+/g,' ')
+      .trim();
+    if (!/^[-+\d()/*%.\s]+$/.test(exprToEval)) { current = 'Error'; overwrite=true; renderDisplay(); return; }
+    try {
+      const result = Function('return (' + exprToEval + ')')();
+      const rounded = (typeof result === 'number') ? Math.round((result + Number.EPSILON) * 1e12) / 1e12 : result;
+      const fullExpr = exprToEval;
+      history.push({expr: fullExpr, result: rounded, ts: Date.now()});
+      saveHistory(); renderHistory();
+      current = String(rounded);
+      expression = '';
+      overwrite = true;
+    } catch(e){ current = 'Error'; overwrite=true; }
+  }
+
+  function percent(){
+    const num = parseFloat(current || '0');
+    current = String(num / 100);
+  }
+
+  function del(){
+    if (overwrite){ current='0'; overwrite=false; return; }
+    if (current.length <= 1) current = '0'; else current = current.slice(0,-1);
+  }
+
+  function allClear(){ current='0'; expression=''; overwrite=false; }
+
+  // wire up calculator buttons using DOM
+  document.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', (ev) => {
+      // ignore clicks on history controls (they have ids)
+      const id = btn.id;
+      if (id === 'download-history' || id === 'clear-history' || id === 'copy-last' || id === 'paste-last' || id === 'historyBtn') return;
+
+      const n = btn.dataset.number;
+      const action = btn.dataset.action;
+      if (n !== undefined) { appendNumber(n); renderDisplay(); return; }
+      switch(action){
+        case 'clear': allClear(); break;
+        case 'del': del(); break;
+        case 'percent': percent(); break;
+        case 'divide': chooseOp('÷'); break;
+        case 'multiply': chooseOp('×'); break;
+        case 'subtract': chooseOp('-'); break;
+        case 'add': chooseOp('+'); break;
+        case 'equals': compute(); break;
+      }
+      renderDisplay();
+    });
+  });
+
+  // keyboard support
+  window.addEventListener('keydown', (e) => {
+    if ((e.key >= '0' && e.key <= '9') || e.key === '.') { appendNumber(e.key); renderDisplay(); return; }
+    if (e.key === 'Backspace') { del(); renderDisplay(); return; }
+    if (e.key === 'Escape') { allClear(); renderDisplay(); return; }
+    if (e.key === 'Enter' || e.key === '=') { compute(); renderDisplay(); return; }
+    if (e.key === '+') { chooseOp('+'); renderDisplay(); return; }
+    if (e.key === '-') { chooseOp('-'); renderDisplay(); return; }
+    if (e.key === '*') { chooseOp('×'); renderDisplay(); return; }
+    if (e.key === '/') { chooseOp('÷'); renderDisplay(); return; }
+    if (e.key === '%') { percent(); renderDisplay(); return; }
+  });
+
+  // history controls
+  document.getElementById('clear-history').addEventListener('click', () => { history = []; saveHistory(); renderHistory(); });
+  document.getElementById('download-history').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(history, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'calc-history.json'; a.click(); URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('copy-last').addEventListener('click', () => {
+    if (!history.length) return alert('No history yet');
+    navigator.clipboard?.writeText(String(history[history.length-1].result)).then(()=> alert('Last result copied'));
+  });
+  document.getElementById('paste-last').addEventListener('click', () => {
+    if (!history.length) return alert('No history yet');
+    current = String(history[history.length-1].result); overwrite=true; renderDisplay();
+  });
+
+  // history toggle button behavior
+  function toggleHistory(show) {
+    const isHidden = historyPanel.classList.contains('hidden');
+    const willShow = (show === undefined) ? isHidden : !!show;
+    historyPanel.classList.toggle('hidden', !willShow);
+    historyBtn.setAttribute('aria-expanded', String(willShow));
+    historyBtn.textContent = willShow ? 'Hide History' : 'History';
+    if (willShow) {
+      // refresh list when showing
+      renderHistory();
+      // scroll top
+      historyListEl.scrollTop = 0;
+    }
+  }
+  historyBtn.addEventListener('click', () => toggleHistory());
+
+  // responsive behavior: keep history hidden by default (user asked it should not be visible at start)
+  function onResize(){
+    // no auto-showing; keep behavior controlled by button
+    // but on wide screens we keep layout as two-column; history remains hidden until user clicks
+  }
+  window.addEventListener('resize', onResize);
+
+  // initial render
+  renderHistory(); renderDisplay();
+  // ensure history is hidden on load
+  historyPanel.classList.add('hidden');
+  historyBtn.setAttribute('aria-expanded', 'false');
+</script>
+</body>
+</html>
